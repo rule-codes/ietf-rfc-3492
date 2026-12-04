@@ -1,6 +1,6 @@
 # ietf-rfc-3492
 
-Use this package when you need the Punycode algorithm itself, to turn one Unicode string into ASCII and back. Start from `Punycode.encode(_:)` and `Punycode.decode(_:)`. To convert whole domain names label by label, with the xn-- prefix, use swift-rfc-5890.
+Use this package when you need the Punycode algorithm itself, to turn one Unicode string into ASCII and back. Start from `IETF.RFC.`3492`.encode(_:)` and `IETF.RFC.`3492`.decode(_:)`; `Punycode` is a typealias of `IETF.RFC.`3492``, so `Punycode.encode(_:)` is the same function. To convert whole domain names label by label, with the xn-- prefix, use ietf-rfc-5890.
 
 ## Laws
 

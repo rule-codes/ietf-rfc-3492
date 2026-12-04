@@ -1,6 +1,6 @@
 import Testing
 
-@testable import RFC_3492
+@testable import IETF_RFC_3492
 
 struct PunycodeTests {
 }

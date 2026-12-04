@@ -1,4 +1,6 @@
-extension Punycode {
+public import IETF_RFC
+
+extension IETF.RFC.`3492` {
 
     public enum Error: Swift::Error, Equatable {
         case overflow
@@ -7,7 +9,7 @@ extension Punycode {
     }
 }
 
-extension Punycode.Error: CustomStringConvertible {
+extension IETF.RFC.`3492`.Error: CustomStringConvertible {
     public var description: String {
         switch self {
         case .overflow: "Punycode value overflow"

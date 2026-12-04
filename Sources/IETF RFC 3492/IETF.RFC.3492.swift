@@ -1,7 +1,11 @@
-public enum Punycode {
+public import IETF_RFC
+
+extension IETF.RFC {
+    /// RFC 3492: Punycode, the Bootstring encoding of Unicode for internationalized domain names.
+    public enum `3492` {}
 }
 
-extension Punycode {
+extension IETF.RFC.`3492` {
 
     private static let base: UInt32 = 36
     private static let tmin: UInt32 = 1
@@ -13,10 +17,12 @@ extension Punycode {
     private static let delimiter: Character = "-"
 }
 
-extension Punycode {
+extension IETF.RFC.`3492` {
 
     public static func encode(_ input: String) throws(Error) -> String {
         var output = ""
+        // swift-linter:disable:next string utf8 scanning
+        // REASON: RFC 3492 section 6.3 defines the encoding over code points, so the scalar view is the unit of the algorithm.
         let scalars = Array(input.unicodeScalars)
 
         let basicScalars = scalars.filter { $0.value < 0x80 }
@@ -173,7 +179,7 @@ extension Punycode {
     }
 }
 
-extension Punycode {
+extension IETF.RFC.`3492` {
 
     private static func threshold(k: UInt32, bias: UInt32) -> UInt32 {
         return if k <= bias + tmin {
@@ -223,3 +229,6 @@ extension Punycode {
         }
     }
 }
+
+/// The name RFC 3492 gives its algorithm: `Punycode.encode(_:)` is `IETF.RFC.`3492`.encode(_:)`.
+public typealias Punycode = IETF.RFC.`3492`

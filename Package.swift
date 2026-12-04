@@ -13,20 +13,24 @@ let package = Package(
     ],
     products: [
         .library(
-            name: "RFC 3492",
-            targets: ["RFC 3492"]
+            name: "IETF RFC 3492",
+            targets: ["IETF RFC 3492"]
         )
     ],
-    dependencies: [],
+    dependencies: [
+        .package(url: "https://github.com/rule-codes/ietf-rfc", branch: "main")
+    ],
     targets: [
         .target(
-            name: "RFC 3492",
-            dependencies: []
+            name: "IETF RFC 3492",
+            dependencies: [
+                .product(name: "IETF RFC", package: "ietf-rfc")
+            ]
         ),
         .testTarget(
-            name: "RFC 3492 Tests",
+            name: "IETF RFC 3492 Tests",
             dependencies: [
-                .target(name: "RFC 3492")
+                .target(name: "IETF RFC 3492")
             ]
         ),
     ],

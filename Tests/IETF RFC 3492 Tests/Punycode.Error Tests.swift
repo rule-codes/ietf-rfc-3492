@@ -1,4 +1,4 @@
-import RFC_3492
+import IETF_RFC_3492
 import Testing
 
 enum `Punycode.Error Tests` {}
