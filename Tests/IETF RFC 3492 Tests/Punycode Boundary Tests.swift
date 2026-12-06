@@ -9,8 +9,8 @@ extension `Punycode Boundary Tests` {
     struct `Punycode boundaries` {
         @Test
         func `empty input encodes and decodes to empty`() throws {
-            #expect(try Punycode.encode("") == "")
-            #expect(try Punycode.decode("") == "")
+            #expect(try Punycode.encode("").isEmpty)
+            #expect(try Punycode.decode("").isEmpty)
         }
 
         @Test
