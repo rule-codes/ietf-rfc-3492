@@ -1,8 +1,7 @@
 public import IETF_RFC
 
 extension IETF.RFC {
-    /// RFC 3492: Punycode, the Bootstring encoding of Unicode for internationalized domain names.
-    public enum `3492` {}
+    @frozen public enum `3492` {}
 }
 
 extension IETF.RFC.`3492` {
@@ -230,5 +229,4 @@ extension IETF.RFC.`3492` {
     }
 }
 
-/// The name RFC 3492 gives its algorithm: `Punycode.encode(_:)` is `IETF.RFC.`3492`.encode(_:)`.
 public typealias Punycode = IETF.RFC.`3492`

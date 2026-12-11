@@ -2,7 +2,7 @@ public import IETF_RFC
 
 extension IETF.RFC.`3492` {
 
-    public enum Error: Swift::Error, Equatable {
+    @frozen public enum Error: Swift::Error, Equatable {
         case overflow
         case badInput
         case invalidEncoding
