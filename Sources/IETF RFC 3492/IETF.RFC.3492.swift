@@ -172,7 +172,15 @@ extension IETF.RFC.`3492` {
             i += 1
         }
 
-        return String(String.UnicodeScalarView(output))
+        return Self.string(output)
+    }
+
+    private static func string(_ scalars: [Unicode.Scalar]) -> String {
+        var result = ""
+        for scalar in scalars {
+            result.unicodeScalars.append(scalar)
+        }
+        return result
     }
 }
 
