@@ -114,15 +114,14 @@ extension IETF.RFC.`3492` {
         }
 
         let bytes = input.utf8
-        var output = String.UnicodeScalarView()
-        var count = 0
+        var output: [Unicode.Scalar] = []
+        output.reserveCapacity(bytes.count)
         var position = bytes.startIndex
 
         if let delimiterIndex = bytes.lastIndex(of: delimiterByte) {
             for byte in bytes[..<delimiterIndex] {
                 guard byte < 0x80 else { throw Error.badInput }
                 output.append(Unicode.Scalar(byte))
-                count += 1
             }
             position = bytes.index(after: delimiterIndex)
         }
@@ -160,21 +159,20 @@ extension IETF.RFC.`3492` {
             }
             guard terminated else { throw Error.invalidEncoding }
 
-            bias = adapt(delta: i - oldi, numPoints: UInt32(count + 1), firstTime: oldi == 0)
-            let advanced = n.addingReportingOverflow(i / UInt32(count + 1))
+            bias = adapt(delta: i - oldi, numPoints: UInt32(output.count + 1), firstTime: oldi == 0)
+            let advanced = n.addingReportingOverflow(i / UInt32(output.count + 1))
             guard !advanced.overflow else { throw Error.overflow }
             n = advanced.partialValue
-            i %= UInt32(count + 1)
+            i %= UInt32(output.count + 1)
 
             guard let scalar = Unicode.Scalar(n) else {
                 throw Error.badInput
             }
-            output.insert(scalar, at: output.index(output.startIndex, offsetBy: Int(i)))
-            count += 1
+            output.insert(scalar, at: Int(i))
             i += 1
         }
 
-        return String(output)
+        return String(String.UnicodeScalarView(output))
     }
 }
 
