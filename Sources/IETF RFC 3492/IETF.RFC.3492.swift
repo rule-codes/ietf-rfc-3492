@@ -14,6 +14,7 @@ extension IETF.RFC.`3492` {
     private static let initialBias: UInt32 = 72
     private static let initialN: UInt32 = 128
     private static let delimiter: Character = "-"
+    private static let delimiterByte = UInt8(ascii: "-")
 }
 
 extension IETF.RFC.`3492` {
@@ -22,19 +23,25 @@ extension IETF.RFC.`3492` {
         var output = ""
         // swift-linter:disable:next string utf8 scanning
         // REASON: RFC 3492 section 6.3 defines the encoding over code points, so the scalar view is the unit of the algorithm.
-        let scalars = Array(input.unicodeScalars)
+        let scalars = input.unicodeScalars
 
-        let basicScalars = scalars.filter { $0.value < 0x80 }
-        output += String(String.UnicodeScalarView(basicScalars))
+        var total = 0
+        var basicLength = 0
+        for scalar in scalars {
+            total += 1
+            if scalar.value < 0x80 {
+                output.unicodeScalars.append(scalar)
+                basicLength += 1
+            }
+        }
 
-        let basicLength = basicScalars.count
         var handledCount = basicLength
 
         if handledCount > 0 {
             output.append(delimiter)
         }
 
-        if handledCount == scalars.count {
+        if handledCount == total {
             return output
         }
 
@@ -42,7 +49,7 @@ extension IETF.RFC.`3492` {
         var delta: UInt32 = 0
         var bias = initialBias
 
-        while handledCount < scalars.count {
+        while handledCount < total {
 
             var minScalar = UInt32.max
             for scalar in scalars {
@@ -74,13 +81,13 @@ extension IETF.RFC.`3492` {
                         }
 
                         let digit = t + ((q - t) % (base - t))
-                        output.append(digitToChar(digit))
+                        output.unicodeScalars.append(digitToScalar(digit))
 
                         q = (q - t) / (base - t)
                         k += base
                     }
 
-                    output.append(digitToChar(q))
+                    output.unicodeScalars.append(digitToScalar(q))
                     bias = adapt(
                         delta: delta,
                         numPoints: UInt32(handledCount + 1),
@@ -106,43 +113,35 @@ extension IETF.RFC.`3492` {
             return input
         }
 
-        var output: [Unicode.Scalar] = []
+        let bytes = input.utf8
+        var output = String.UnicodeScalarView()
+        var count = 0
+        var position = bytes.startIndex
 
-        if let delimiterIndex = input.lastIndex(of: delimiter) {
-
-            let basicPart = input[..<delimiterIndex]
-            for char in basicPart {
-                guard let scalar = Unicode.Scalar(String(char)), scalar.value < 0x80 else {
-                    throw Error.badInput
-                }
-                output.append(scalar)
+        if let delimiterIndex = bytes.lastIndex(of: delimiterByte) {
+            for byte in bytes[..<delimiterIndex] {
+                guard byte < 0x80 else { throw Error.badInput }
+                output.append(Unicode.Scalar(byte))
+                count += 1
             }
-        }
-
-        let nonBasicStart =
-            input.lastIndex(of: delimiter)?.utf16Offset(in: input).advanced(by: 1) ?? 0
-        let nonBasicPart = String(input.dropFirst(nonBasicStart))
-
-        if nonBasicPart.isEmpty {
-            return String(String.UnicodeScalarView(output))
+            position = bytes.index(after: delimiterIndex)
         }
 
         var n = initialN
         var i: UInt32 = 0
         var bias = initialBias
-        var pos = 0
 
-        while pos < nonBasicPart.count {
+        while position < bytes.endIndex {
             let oldi = i
             var w: UInt32 = 1
             var k = base
             var terminated = false
 
-            while pos < nonBasicPart.count {
-                let char = nonBasicPart[nonBasicPart.index(nonBasicPart.startIndex, offsetBy: pos)]
-                pos += 1
+            while position < bytes.endIndex {
+                let byte = bytes[position]
+                position = bytes.index(after: position)
 
-                let digit = try charToDigit(char)
+                let digit = try byteToDigit(byte)
                 let product = digit.multipliedReportingOverflow(by: w)
                 let sum = i.addingReportingOverflow(product.partialValue)
                 guard !product.overflow, !sum.overflow else { throw Error.overflow }
@@ -161,20 +160,21 @@ extension IETF.RFC.`3492` {
             }
             guard terminated else { throw Error.invalidEncoding }
 
-            bias = adapt(delta: i - oldi, numPoints: UInt32(output.count + 1), firstTime: oldi == 0)
-            let advanced = n.addingReportingOverflow(i / UInt32(output.count + 1))
+            bias = adapt(delta: i - oldi, numPoints: UInt32(count + 1), firstTime: oldi == 0)
+            let advanced = n.addingReportingOverflow(i / UInt32(count + 1))
             guard !advanced.overflow else { throw Error.overflow }
             n = advanced.partialValue
-            i %= UInt32(output.count + 1)
+            i %= UInt32(count + 1)
 
             guard let scalar = Unicode.Scalar(n) else {
                 throw Error.badInput
             }
-            output.insert(scalar, at: Int(i))
+            output.insert(scalar, at: output.index(output.startIndex, offsetBy: Int(i)))
+            count += 1
             i += 1
         }
 
-        return String(String.UnicodeScalarView(output))
+        return String(output)
     }
 }
 
@@ -204,19 +204,15 @@ extension IETF.RFC.`3492` {
         return k + (((base - tmin + 1) * delta) / (delta + skew))
     }
 
-    private static func digitToChar(_ digit: UInt32) -> Character {
+    private static func digitToScalar(_ digit: UInt32) -> Unicode.Scalar {
 
         guard digit < 26 else {
-            return Character(UnicodeScalar(UInt8(digit - 26) + UInt8(ascii: "0")))
+            return Unicode.Scalar(UInt8(digit - 26) + UInt8(ascii: "0"))
         }
-        return Character(UnicodeScalar(UInt8(digit) + UInt8(ascii: "a")))
+        return Unicode.Scalar(UInt8(digit) + UInt8(ascii: "a"))
     }
 
-    private static func charToDigit(_ char: Character) throws(Error) -> UInt32 {
-        guard let ascii = char.asciiValue else {
-            throw Error.badInput
-        }
-
+    private static func byteToDigit(_ ascii: UInt8) throws(Error) -> UInt32 {
         if ascii >= 0x41 && ascii <= 0x5A {
             return UInt32(ascii - 0x41)
         } else if ascii >= 0x61 && ascii <= 0x7A {
