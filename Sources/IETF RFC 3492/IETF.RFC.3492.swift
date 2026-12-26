@@ -1,7 +1,7 @@
 public import IETF_RFC
 
 extension IETF.RFC {
-    @frozen public enum `3492` {}
+    public enum `3492` {}
 }
 
 extension IETF.RFC.`3492` {
