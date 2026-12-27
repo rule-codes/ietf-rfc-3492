@@ -1,0 +1,9 @@
+[
+  {
+    "place": "Sources/IETF RFC 3492/IETF.RFC.3492.swift decode index",
+    "digest": "d9ccb4fd24bf0859-c14977a1f2707e9f",
+    "claim": "safe",
+    "reason": "The line `let index = i % numPoints` in decode prevents it: numPoints is output.count + 1 and output does not change between that line and the insertion, so index is at most output.count, which insert(_:at:) accepts.",
+    "writer": 9818
+  }
+]

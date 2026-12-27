@@ -37,6 +37,12 @@ extension `Punycode Boundary Tests` {
         }
 
         @Test
+        func `a delimiter with no basic code point before it is no digit and is rejected`() {
+            #expect(throws: Punycode.Error.badInput) { try Punycode.decode("-") }
+            #expect(throws: Punycode.Error.badInput) { try Punycode.decode("-tda") }
+        }
+
+        @Test
         func `input that ends inside a delta is rejected`() {
             #expect(throws: Punycode.Error.self) { try Punycode.decode("zzzzzzzzzzzzzzzzz") }
         }

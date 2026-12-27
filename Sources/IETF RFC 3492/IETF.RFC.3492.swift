@@ -6,13 +6,14 @@ extension IETF.RFC {
 
 extension IETF.RFC.`3492` {
 
-    private static let base: UInt32 = 36
-    private static let tmin: UInt32 = 1
-    private static let tmax: UInt32 = 26
-    private static let skew: UInt32 = 38
-    private static let damp: UInt32 = 700
-    private static let initialBias: UInt32 = 72
-    private static let initialN: UInt32 = 128
+    private static var base: UInt64 { 36 }
+    private static var tmin: UInt64 { 1 }
+    private static var tmax: UInt64 { 26 }
+    private static var skew: UInt64 { 38 }
+    private static var damp: UInt64 { 700 }
+    private static var initialBias: UInt64 { 72 }
+    private static var initialN: UInt32 { 128 }
+    private static var limit: UInt64 { 0xFFFF_FFFF }
     private static let delimiter: Character = "-"
     private static let delimiterByte = UInt8(ascii: "-")
 }
@@ -25,8 +26,8 @@ extension IETF.RFC.`3492` {
         // REASON: RFC 3492 section 6.3 defines the encoding over code points, so the scalar view is the unit of the algorithm.
         let scalars = input.unicodeScalars
 
-        var total = 0
-        var basicLength = 0
+        var total: UInt64 = 0
+        var basicLength: UInt64 = 0
         for scalar in scalars {
             total += 1
             if scalar.value < 0x80 {
@@ -46,51 +47,48 @@ extension IETF.RFC.`3492` {
         }
 
         var n = initialN
-        var delta: UInt32 = 0
+        var delta: UInt64 = 0
         var bias = initialBias
 
         while handledCount < total {
 
-            var minScalar = UInt32.max
-            for scalar in scalars {
-                if scalar.value >= n && scalar.value < minScalar {
-                    minScalar = scalar.value
-                }
+            var distance = UInt32.max
+            for scalar in scalars where scalar.value >= n {
+                distance = min(distance, scalar.value - n)
             }
 
-            let step = (minScalar - n).multipliedReportingOverflow(by: UInt32(handledCount + 1))
-            let stepped = delta.addingReportingOverflow(step.partialValue)
-            guard !step.overflow, !stepped.overflow else { throw Error.overflow }
-            delta = stepped.partialValue
-            n = minScalar
+            let step = UInt64(distance).multipliedReportingOverflow(by: handledCount + 1)
+            guard !step.overflow, step.partialValue <= limit else { throw Error.overflow }
+            delta &+= step.partialValue
+            n &+= distance
 
             for scalar in scalars {
                 if scalar.value < n {
-                    let incremented = delta.addingReportingOverflow(1)
-                    guard !incremented.overflow else { throw Error.overflow }
-                    delta = incremented.partialValue
+                    delta &+= 1
                 } else if scalar.value == n {
+                    guard delta <= limit else { throw Error.overflow }
 
                     var q = delta
                     var k = base
 
                     while true {
-                        let t = threshold(k: k, bias: bias)
+                        let t = min(excess(k: k, bias: bias), tmax)
+                        let span = base - t
                         if q < t {
                             break
                         }
 
-                        let digit = t + ((q - t) % (base - t))
+                        let digit = t + ((q - t) % span)
                         output.unicodeScalars.append(digitToScalar(digit))
 
-                        q = (q - t) / (base - t)
-                        k += base
+                        q = (q - t) / span
+                        k &+= base
                     }
 
                     output.unicodeScalars.append(digitToScalar(q))
                     bias = adapt(
                         delta: delta,
-                        numPoints: UInt32(handledCount + 1),
+                        numPoints: handledCount + 1,
                         firstTime: handledCount == basicLength
                     )
                     delta = 0
@@ -98,10 +96,8 @@ extension IETF.RFC.`3492` {
                 }
             }
 
-            let advanced = delta.addingReportingOverflow(1)
-            guard !advanced.overflow else { throw Error.overflow }
-            delta = advanced.partialValue
-            n += 1
+            delta &+= 1
+            n &+= 1
         }
 
         return output
@@ -109,16 +105,12 @@ extension IETF.RFC.`3492` {
 
     public static func decode(_ input: String) throws(Error) -> String {
 
-        if input.isEmpty {
-            return input
-        }
-
         let bytes = input.utf8
         var output: [Unicode.Scalar] = []
         output.reserveCapacity(bytes.count)
         var position = bytes.startIndex
 
-        if let delimiterIndex = bytes.lastIndex(of: delimiterByte) {
+        if let delimiterIndex = bytes.lastIndex(of: delimiterByte), delimiterIndex > bytes.startIndex {
             for byte in bytes[..<delimiterIndex] {
                 guard byte < 0x80 else { throw Error.badInput }
                 output.append(Unicode.Scalar(byte))
@@ -126,13 +118,13 @@ extension IETF.RFC.`3492` {
             position = bytes.index(after: delimiterIndex)
         }
 
-        var n = initialN
-        var i: UInt32 = 0
+        var n = UInt64(initialN)
+        var i: UInt64 = 0
         var bias = initialBias
 
         while position < bytes.endIndex {
-            let oldi = i
-            var w: UInt32 = 1
+            var delta: UInt64 = 0
+            var w: UInt64 = 1
             var k = base
             var terminated = false
 
@@ -141,35 +133,30 @@ extension IETF.RFC.`3492` {
                 position = bytes.index(after: position)
 
                 let digit = try byteToDigit(byte)
-                let product = digit.multipliedReportingOverflow(by: w)
-                let sum = i.addingReportingOverflow(product.partialValue)
-                guard !product.overflow, !sum.overflow else { throw Error.overflow }
-                i = sum.partialValue
+                delta &+= digit &* w
+                guard i &+ delta <= limit else { throw Error.overflow }
 
-                let t = threshold(k: k, bias: bias)
+                let t = min(excess(k: k, bias: bias), tmax)
                 if digit < t {
                     terminated = true
                     break
                 }
 
-                let next = w.multipliedReportingOverflow(by: base - t)
-                guard !next.overflow else { throw Error.overflow }
-                w = next.partialValue
-                k += base
+                w &*= base - t
+                k &+= base
             }
             guard terminated else { throw Error.invalidEncoding }
 
-            bias = adapt(delta: i - oldi, numPoints: UInt32(output.count + 1), firstTime: oldi == 0)
-            let advanced = n.addingReportingOverflow(i / UInt32(output.count + 1))
-            guard !advanced.overflow else { throw Error.overflow }
-            n = advanced.partialValue
-            i %= UInt32(output.count + 1)
+            let numPoints = UInt64(output.count) + 1
+            bias = adapt(delta: delta, numPoints: numPoints, firstTime: i == 0)
+            i &+= delta
+            n &+= i / numPoints
+            let index = i % numPoints
 
-            guard let scalar = Unicode.Scalar(n) else {
-                throw Error.badInput
-            }
-            output.insert(scalar, at: Int(i))
-            i += 1
+            guard let value = UInt32(exactly: n) else { throw Error.overflow }
+            guard let scalar = Unicode.Scalar(value) else { throw Error.badInput }
+            output.insert(scalar, at: Int(index))
+            i = index &+ 1
         }
 
         return Self.string(output)
@@ -186,45 +173,33 @@ extension IETF.RFC.`3492` {
 
 extension IETF.RFC.`3492` {
 
-    private static func threshold(k: UInt32, bias: UInt32) -> UInt32 {
-        return if k <= bias + tmin {
-            tmin
-        } else if k >= bias + tmax {
-            tmax
-        } else {
-            k - bias
-        }
+    private static func excess(k: UInt64, bias: UInt64) -> UInt64 {
+        max(k, bias &+ tmin) &- bias
     }
 
-    private static func adapt(delta: UInt32, numPoints: UInt32, firstTime: Bool) -> UInt32 {
-        var delta = delta
-        delta = firstTime ? delta / damp : delta / 2
-        delta += delta / numPoints
-
-        var k: UInt32 = 0
-        while delta > ((base - tmin) * tmax) / 2 {
-            delta /= (base - tmin)
-            k += base
-        }
-
-        return k + (((base - tmin + 1) * delta) / (delta + skew))
+    private static func adapt(delta: UInt64, numPoints: UInt64, firstTime: Bool) -> UInt64 {
+        let delta = firstTime ? delta / damp : delta / 2
+        return bias(delta: delta &+ delta / numPoints, k: 0)
     }
 
-    private static func digitToScalar(_ digit: UInt32) -> Unicode.Scalar {
-
-        guard digit < 26 else {
-            return Unicode.Scalar(UInt8(digit - 26) + UInt8(ascii: "0"))
+    private static func bias(delta: UInt64, k: UInt64) -> UInt64 {
+        guard delta > ((base - tmin) * tmax) / 2 else {
+            return k &+ (((base - tmin + 1) * delta) / (delta + skew))
         }
-        return Unicode.Scalar(UInt8(digit) + UInt8(ascii: "a"))
+        return bias(delta: delta / (base - tmin), k: k &+ base)
     }
 
-    private static func byteToDigit(_ ascii: UInt8) throws(Error) -> UInt32 {
+    private static func digitToScalar(_ digit: UInt64) -> Unicode.Scalar {
+        Unicode.Scalar(UInt8(truncatingIfNeeded: digit < 26 ? digit &+ 0x61 : digit &+ 0x16))
+    }
+
+    private static func byteToDigit(_ ascii: UInt8) throws(Error) -> UInt64 {
         if ascii >= 0x41 && ascii <= 0x5A {
-            return UInt32(ascii - 0x41)
+            return UInt64(ascii - 0x41)
         } else if ascii >= 0x61 && ascii <= 0x7A {
-            return UInt32(ascii - 0x61)
+            return UInt64(ascii - 0x61)
         } else if ascii >= 0x30 && ascii <= 0x39 {
-            return UInt32(ascii - 0x30) + 26
+            return UInt64(ascii - 0x30) + 26
         } else {
             throw Error.badInput
         }
