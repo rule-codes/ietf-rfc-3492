@@ -18,7 +18,9 @@ let package = Package(
         )
     ],
     dependencies: [
-        .package(url: "https://github.com/rule-codes/ietf-rfc", branch: "main")
+        .package(url: "https://github.com/rule-codes/ietf-rfc", branch: "main"),
+        .package(url: "https://github.com/rule-codes/ietf-rfc-8259", branch: "main"),
+        .package(url: "https://github.com/rule-codes/byte", branch: "main"),
     ],
     targets: [
         .target(
@@ -30,8 +32,11 @@ let package = Package(
         .testTarget(
             name: "IETF RFC 3492 Tests",
             dependencies: [
-                .target(name: "IETF RFC 3492")
-            ]
+                .target(name: "IETF RFC 3492"),
+                .product(name: "IETF RFC 8259", package: "ietf-rfc-8259"),
+                .product(name: "Byte", package: "byte"),
+            ],
+            exclude: ["Fixtures"]
         ),
     ],
     swiftLanguageModes: [.v6]
