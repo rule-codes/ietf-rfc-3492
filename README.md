@@ -1,10 +1,12 @@
 # ietf-rfc-3492
 
+An independent implementation of IETF RFC 3492. Not affiliated with, endorsed by or certified by the IETF.
+
 Use this package when you need the Punycode algorithm itself, to turn one Unicode string into ASCII and back.
 
 Class: standard.
 
-Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence), from €1,000 a year.
+Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence), from €2,000 a year.
 
 ## Install
 
