@@ -22,8 +22,6 @@ extension IETF.RFC.`3492` {
 
     public static func encode(_ input: String) throws(Error) -> String {
         var output = ""
-        // swift-linter:disable:next string utf8 scanning
-        // REASON: RFC 3492 section 6.3 defines the encoding over code points, so the scalar view is the unit of the algorithm.
         let scalars = input.unicodeScalars
 
         var total: UInt64 = 0
